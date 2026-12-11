@@ -1,0 +1,3187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CronoStage PRO - Temporizador Doble Pantalla</title>
+    <style>
+        /* =====================================================================
+           ESTILOS BASE AUTOCONTENIDOS (Sin dependencias externas obligatorias)
+           ===================================================================== */
+        :root {
+            --bg-app: #09090b;
+            --bg-card: #121215;
+            --bg-input: #09090b;
+            --bg-btn: #1e1e24;
+            --bg-btn-hover: #2a2a32;
+            --border-subtle: #27272a;
+            --border-strong: #3f3f46;
+            --text-main: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --text-dim: #71717a;
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --amber: #f59e0b;
+            --danger: #ef4444;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.4;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .mono-digits {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Animación suave de parpadeo al llegar a 00:00 */
+        @keyframes pulseAlert {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.985); }
+        }
+        .animate-time-up {
+            animation: pulseAlert 0.95s infinite ease-in-out;
+        }
+
+        /* =====================================================================
+           MODO 1: PANEL DE CONTROL (Operador)
+           ===================================================================== */
+        #control-panel-view {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .topbar {
+            background: rgba(18, 18, 21, 0.92);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 12px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            backdrop-filter: blur(10px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+        }
+
+        .brand h1 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .brand h1 span {
+            color: var(--accent);
+        }
+
+        .brand p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .topbar-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            font-weight: 600;
+            border: 1px solid var(--border-strong);
+            background-color: var(--bg-btn);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+        }
+
+        .btn:hover {
+            background-color: var(--bg-btn-hover);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--accent);
+            border-color: var(--accent);
+            color: #042f2e;
+            font-weight: 700;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-primary:hover {
+            background-color: #34d399;
+            border-color: #34d399;
+        }
+
+        .btn-warning {
+            background-color: var(--amber);
+            border-color: var(--amber);
+            color: #18181b;
+            font-weight: 700;
+        }
+
+        .btn-warning:hover {
+            background-color: #fbbf24;
+        }
+
+        .btn-danger-soft {
+            background-color: rgba(239, 68, 68, 0.14);
+            border-color: rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+        }
+
+        .btn-danger-soft:hover {
+            background-color: rgba(239, 68, 68, 0.25);
+        }
+
+        .main-grid {
+            max-width: 1380px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px 24px 40px;
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 22px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+                padding: 16px;
+            }
+        }
+
+        .col-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            gap: 8px;
+        }
+
+        .card-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            background: var(--bg-btn);
+            border: 1px solid var(--border-strong);
+            color: var(--text-muted);
+        }
+
+        .badge-running {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(16, 185, 129, 0.5);
+            color: #34d399;
+        }
+
+        .badge-paused {
+            background: rgba(245, 158, 11, 0.18);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        .badge-expired {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: rgba(239, 68, 68, 0.5);
+            color: #f87171;
+        }
+
+        /* Controles de Transporte */
+        .transport-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .transport-grid .btn {
+            padding: 14px 12px;
+            font-size: 0.95rem;
+        }
+
+        .adjust-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        @media (max-width: 520px) {
+            .transport-grid {
+                grid-template-columns: 1fr;
+            }
+            .adjust-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        /* Presets e Inputs de Tiempo */
+        .presets-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .preset-btn {
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            border-radius: var(--radius-sm);
+        }
+
+        /* Presets Personalizados Guardados */
+        .custom-presets-box {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .custom-presets-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .saved-presets-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .saved-preset-chip {
+            display: inline-flex;
+            align-items: center;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            transition: border-color 0.15s ease;
+        }
+
+        .saved-preset-chip:hover {
+            border-color: var(--accent);
+        }
+
+        .saved-preset-apply {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 11px;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .saved-preset-apply:hover {
+            background-color: var(--bg-btn-hover);
+        }
+
+        .saved-preset-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .saved-preset-time {
+            color: var(--text-muted);
+            font-size: 0.76rem;
+        }
+
+        .saved-preset-del {
+            padding: 7px 9px;
+            background: transparent;
+            border: none;
+            border-left: 1px solid var(--border-subtle);
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .saved-preset-del:hover {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+
+        .empty-presets-hint {
+            font-size: 0.76rem;
+            color: var(--text-dim);
+            font-style: italic;
+        }
+
+        .time-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.6fr;
+            gap: 12px;
+            align-items: end;
+        }
+
+        @media (max-width: 560px) {
+            .time-form-row {
+                grid-template-columns: 1fr 1fr;
+            }
+            .time-form-row .btn-apply-col {
+                grid-column: span 2;
+            }
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .input-control {
+            width: 100%;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+
+        .input-control:focus {
+            border-color: var(--accent);
+        }
+
+        .input-number {
+            text-align: center;
+            font-weight: 700;
+            font-size: 1.05rem;
+        }
+
+        .title-row {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Selector de Color del Reloj */
+        .color-swatches {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .swatch-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+            position: relative;
+        }
+
+        .swatch-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .swatch-btn.active {
+            border-color: #ffffff;
+            transform: scale(1.12);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+        }
+
+        .custom-color-wrapper {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            padding: 4px 10px 4px 6px;
+            border-radius: 999px;
+            cursor: pointer;
+        }
+
+        .custom-color-wrapper input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .custom-color-wrapper input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        .custom-color-wrapper input[type="color"]::-webkit-color-swatch {
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+        }
+
+        /* Interruptor (Toggle Switch) para Alertas Automáticas y Puntos LED */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+        }
+
+        .toggle-text strong {
+            display: block;
+            font-size: 0.82rem;
+            color: var(--text-main);
+        }
+
+        .toggle-text span {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider-switch {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #3f3f46;
+            transition: 0.2s;
+            border-radius: 999px;
+        }
+
+        .slider-switch:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+
+        .switch input:checked + .slider-switch {
+            background-color: var(--accent);
+        }
+
+        .switch input:checked + .slider-switch:before {
+            transform: translateX(20px);
+        }
+
+        /* Imagen de Fondo y Miniatura */
+        .bg-config-grid {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 16px;
+            align-items: center;
+        }
+
+        @media (max-width: 560px) {
+            .bg-config-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .bg-thumb-box {
+            position: relative;
+            width: 100%;
+            height: 92px;
+            border-radius: var(--radius-md);
+            background-color: #000000;
+            border: 1px solid var(--border-strong);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 8px;
+        }
+
+        .bg-thumb-box img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .bg-thumb-overlay {
+            position: absolute;
+            inset: 0;
+            background-color: #000000;
+            pointer-events: none;
+        }
+
+        .bg-thumb-placeholder {
+            font-size: 0.72rem;
+            color: var(--text-dim);
+            position: relative;
+            z-index: 2;
+        }
+
+        .bg-controls-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .bg-buttons-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .range-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+            height: 6px;
+            background: #27272a;
+            border-radius: 999px;
+        }
+
+        /* Vista Previa en Vivo (16:9) */
+        .preview-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-color: #000000;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-strong);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .stage-bg-layer {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background-image 0.25s ease;
+        }
+
+        .stage-overlay-layer {
+            position: absolute;
+            inset: 0;
+            background-color: #000000;
+            transition: opacity 0.15s ease;
+        }
+
+        .stage-content {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transform-origin: center center;
+            will-change: transform;
+        }
+
+        /* Pad direccional y controles de posición/tamaño */
+        .pos-size-grid {
+            display: grid;
+            grid-template-columns: 126px 1fr;
+            gap: 18px;
+            align-items: center;
+        }
+
+        @media (max-width: 560px) {
+            .pos-size-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .dpad-box {
+            display: grid;
+            grid-template-columns: repeat(3, 38px);
+            grid-template-rows: repeat(3, 38px);
+            gap: 4px;
+            justify-content: center;
+            align-content: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 8px;
+            margin: 0 auto;
+        }
+
+        .dpad-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-btn);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.12s ease, transform 0.08s ease;
+        }
+
+        .dpad-btn:hover {
+            background: var(--bg-btn-hover);
+            border-color: var(--accent);
+        }
+
+        .dpad-btn:active {
+            transform: scale(0.92);
+        }
+
+        .dpad-center {
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            color: var(--accent);
+        }
+
+        .sliders-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .scale-control-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mini-step-btn {
+            width: 30px;
+            height: 28px;
+            padding: 0;
+            border-radius: 6px;
+            font-weight: 800;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .preview-title-text {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: #f4f4f5;
+            margin-bottom: 4px;
+            max-width: 92%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+        }
+
+        .preview-digits-text {
+            font-size: clamp(2.6rem, 5vw, 4.2rem);
+            font-weight: 800;
+            line-height: 1.02;
+            letter-spacing: -0.03em;
+            transition: color 0.2s ease, text-shadow 0.2s ease;
+        }
+
+        .preview-status-text {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            margin-top: 4px;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+        }
+
+        /* Matriz de 60 puntos (15 columnas x 4 filas) */
+        .dots-matrix {
+            display: grid;
+            grid-template-columns: repeat(15, minmax(0, 1fr));
+            width: 100%;
+        }
+
+        .preview-dots {
+            gap: 5px;
+            max-width: 340px;
+            margin-top: 14px;
+        }
+
+        .led-dot {
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .guide-box {
+            margin-top: 14px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .guide-box strong {
+            color: var(--text-main);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .guide-box ul {
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        kbd {
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 0.72rem;
+            color: #f4f4f5;
+        }
+
+        /* =====================================================================
+           MODO 2: VISTA DE PROYECCIÓN (?view=projector)
+           ===================================================================== */
+        #projector-view {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #000000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 4vh 5vw;
+        }
+
+        .proj-floating-controls {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 40;
+            display: flex;
+            gap: 8px;
+            transition: opacity 0.3s ease;
+        }
+
+        .proj-floating-btn {
+            background: rgba(18, 18, 21, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #f4f4f5;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .proj-floating-btn:hover {
+            background: rgba(39, 39, 42, 0.95);
+        }
+
+        .proj-title-text {
+            font-size: clamp(1.3rem, 3.2vw, 3rem);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            color: #ffffff;
+            margin-bottom: 2vh;
+            max-width: 90vw;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.92);
+        }
+
+        .proj-digits-text {
+            font-size: clamp(5rem, 23vw, 22rem);
+            font-weight: 800;
+            line-height: 0.96;
+            letter-spacing: -0.03em;
+            transition: color 0.2s ease, text-shadow 0.2s ease;
+        }
+
+        .proj-status-text {
+            font-size: clamp(1.2rem, 3.5vw, 3.2rem);
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.24em;
+            margin-top: 2vh;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95);
+        }
+
+        .proj-dots {
+            gap: clamp(8px, 1.4vw, 18px);
+            max-width: min(86vw, 1050px);
+            margin-top: 5vh;
+        }
+
+        /* Notificación Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            background: #18181b;
+            border: 1px solid #3f3f46;
+            color: #f4f4f5;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(100px);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--accent);
+        }
+
+        /* =====================================================================
+           MÓDULO DE CONEXIÓN REMOTA & VISTA MÓVIL ANDROID (?view=mobile)
+           ===================================================================== */
+        .cloud-sync-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            padding: 5px 10px;
+            border-radius: var(--radius-md);
+            flex-wrap: wrap;
+        }
+
+        .cloud-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(113, 113, 122, 0.2);
+            color: var(--text-muted);
+        }
+
+        .cloud-status-pill.online {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+        }
+
+        .cloud-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        .room-input {
+            width: 110px;
+            background: #18181b;
+            border: 1px solid var(--border-strong);
+            color: var(--text-main);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            outline: none;
+        }
+
+        .room-input:focus {
+            border-color: var(--accent);
+        }
+
+        /* Vista Móvil / Central Android */
+        #mobile-central-view {
+            min-height: 100vh;
+            background-color: var(--bg-app);
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 32px;
+        }
+
+        .mobile-header {
+            background: rgba(18, 18, 21, 0.95);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            backdrop-filter: blur(10px);
+        }
+
+        .mobile-container {
+            max-width: 640px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .mobile-monitor-card {
+            background: linear-gradient(180deg, #15151a 0%, #0d0d10 100%);
+            border: 1px solid var(--border-strong);
+            border-radius: 20px;
+            padding: 20px 16px;
+            text-align: center;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .mobile-digits {
+            font-size: clamp(3.6rem, 16vw, 5.5rem);
+            font-weight: 800;
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        .mobile-big-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .mobile-big-actions .btn {
+            padding: 16px 12px;
+            font-size: 1rem;
+            border-radius: 14px;
+        }
+
+        .mobile-big-actions .btn-full {
+            grid-column: span 2;
+        }
+
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            gap: 10px;
+        }
+
+        .room-monitor-tile {
+            background: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .room-monitor-tile.active-room {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+
+        .room-tile-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .room-tile-time {
+            font-size: 1.45rem;
+            font-weight: 800;
+        }
+
+        .room-tile-title {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===================================================================== -->
+    <!-- MODO 1: PANEL DE CONTROL (Pantalla Principal del Operador)            -->
+    <!-- ===================================================================== -->
+    <div id="control-panel-view" class="hidden">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-dot" id="brand-accent-dot"></div>
+                <div>
+                    <h1>CronoStage <span>PRO</span></h1>
+                    <p>Control de Tiempos &bull; Doble Pantalla &amp; Monitor Remoto</p>
+                </div>
+            </div>
+
+            <!-- Barra de Sala Remota / Nube -->
+            <div class="cloud-sync-bar" title="Código de sala para monitorear y controlar desde Android u otro dispositivo">
+                <span id="cloud-status-pill" class="cloud-status-pill">
+                    <span class="cloud-dot"></span>
+                    <span id="cloud-status-text">Local</span>
+                </span>
+                <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">SALA:</span>
+                <input id="input-room-code" type="text" maxlength="16" value="SALA-1" class="room-input mono-digits" placeholder="SALA-1">
+                <button id="btn-copy-mobile-link" type="button" class="btn" style="padding: 5px 10px; font-size: 0.74rem;" title="Copiar enlace directo para abrir en tu teléfono Android">
+                    Copiar Link Android
+                </button>
+            </div>
+
+            <div class="topbar-actions">
+                <button id="btn-open-mobile-view" type="button" class="btn" title="Abrir el Módulo Central Móvil (vista Android)">
+                    Módulo Android
+                </button>
+                <button id="btn-switch-to-projector" type="button" class="btn" title="Cambiar esta misma ventana al modo proyección">
+                    Vista Proyección
+                </button>
+                <button id="btn-open-projector" type="button" class="btn btn-primary">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                        <line x1="8" y1="21" x2="16" y2="21"></line>
+                        <line x1="12" y1="17" x2="12" y2="21"></line>
+                    </svg>
+                    Abrir Pantalla de Proyección
+                </button>
+            </div>
+        </header>
+
+        <main class="main-grid">
+            <!-- COLUMNA IZQUIERDA: Controles de Tiempo, Color y Fondo -->
+            <div class="col-stack">
+
+                <!-- 1. Control de Ejecución -->
+                <section class="card">
+                    <div class="card-header">
+                        <span class="card-title">1. Control de Reproducción en Vivo</span>
+                        <span id="state-indicator" class="badge">LISTO</span>
+                    </div>
+
+                    <div class="transport-grid">
+                        <button id="btn-start" type="button" class="btn btn-primary">
+                            <svg width="18" height="18" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                            Iniciar
+                        </button>
+                        <button id="btn-pause" type="button" class="btn btn-warning">
+                            <svg width="18" height="18" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+                            Pausar
+                        </button>
+                        <button id="btn-reset" type="button" class="btn">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            Reiniciar
+                        </button>
+                    </div>
+
+                    <div class="adjust-grid">
+                        <button type="button" data-adjust="-60" class="btn btn-adjust">- 1 Min</button>
+                        <button type="button" data-adjust="60" class="btn btn-adjust">+ 1 Min</button>
+                        <button type="button" data-adjust="-10" class="btn btn-adjust">- 10 Seg</button>
+                        <button type="button" data-adjust="10" class="btn btn-adjust">+ 10 Seg</button>
+                    </div>
+                </section>
+
+                <!-- 2. Duración, Presets y Título -->
+                <section class="card">
+                    <div class="card-header">
+                        <span class="card-title">2. Duración y Título en Pantalla</span>
+                    </div>
+
+                    <div class="presets-row">
+                        <button type="button" data-preset="5" class="btn preset-btn btn-preset">5 min</button>
+                        <button type="button" data-preset="10" class="btn preset-btn btn-preset">10 min</button>
+                        <button type="button" data-preset="15" class="btn preset-btn btn-preset">15 min</button>
+                        <button type="button" data-preset="20" class="btn preset-btn btn-preset">20 min</button>
+                        <button type="button" data-preset="30" class="btn preset-btn btn-preset">30 min</button>
+                        <button type="button" data-preset="45" class="btn preset-btn btn-preset">45 min</button>
+                    </div>
+
+                    <div class="time-form-row">
+                        <div>
+                            <label for="input-minutes" class="field-label">Minutos</label>
+                            <input id="input-minutes" type="number" min="0" max="999" value="10" class="input-control input-number mono-digits">
+                        </div>
+                        <div>
+                            <label for="input-seconds" class="field-label">Segundos</label>
+                            <input id="input-seconds" type="number" min="0" max="59" value="0" class="input-control input-number mono-digits">
+                        </div>
+                        <div class="btn-apply-col">
+                            <button id="btn-apply-time" type="button" class="btn" style="width: 100%; height: 42px;">
+                                Aplicar Tiempo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="title-row">
+                        <label for="input-title" class="field-label">Título o Mensaje Superior (Opcional)</label>
+                        <div class="input-group">
+                            <input id="input-title" type="text" maxlength="80" placeholder="Ej: Tiempo Restante / Turno de Preguntas" class="input-control">
+                            <button id="btn-clear-title" type="button" class="btn">Limpiar</button>
+                        </div>
+                    </div>
+
+                    <!-- Presets Personalizados Guardados -->
+                    <div class="custom-presets-box">
+                        <div class="custom-presets-header">
+                            <span class="field-label" style="margin-bottom: 0;">Mis Presets Guardados (Tiempo, Título, Color, Posición y Tamaño)</span>
+                            <button id="btn-save-preset" type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.78rem;">
+                                + Guardar Configuración Actual
+                            </button>
+                        </div>
+                        <div id="saved-presets-list" class="saved-presets-list"></div>
+                    </div>
+                </section>
+
+                <!-- 3. Color del Reloj y Puntos LED -->
+                <section class="card">
+                    <div class="card-header">
+                        <span class="card-title">3. Color del Reloj y Puntos LED</span>
+                        <span id="color-hex-badge" class="badge mono-digits" style="color: #10b981;">#10B981</span>
+                    </div>
+
+                    <div class="color-swatches">
+                        <button type="button" class="swatch-btn active" data-color="#10b981" style="background-color: #10b981;" title="Verde Esmeralda"></button>
+                        <button type="button" class="swatch-btn" data-color="#ffffff" style="background-color: #ffffff;" title="Blanco Puro"></button>
+                        <button type="button" class="swatch-btn" data-color="#fbbf24" style="background-color: #fbbf24;" title="Amarillo Ámbar"></button>
+                        <button type="button" class="swatch-btn" data-color="#38bdf8" style="background-color: #38bdf8;" title="Cian Eléctrico"></button>
+                        <button type="button" class="swatch-btn" data-color="#fb923c" style="background-color: #fb923c;" title="Naranja Intenso"></button>
+                        <button type="button" class="swatch-btn" data-color="#ef4444" style="background-color: #ef4444;" title="Rojo Alerta"></button>
+                        <button type="button" class="swatch-btn" data-color="#c084fc" style="background-color: #c084fc;" title="Púrpura Neón"></button>
+
+                        <label class="custom-color-wrapper" title="Elegir cualquier color personalizado">
+                            <input id="input-clock-color" type="color" value="#10b981">
+                            <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-main);">Color libre</span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-text">
+                            <strong>Alertas automáticas al final del tiempo</strong>
+                            <span>Cambia a ámbar (últimos 30s) y rojo (últimos 10s). Desactívalo para mantener tu color fijo.</span>
+                        </div>
+                        <label class="switch">
+                            <input id="toggle-auto-alerts" type="checkbox" checked>
+                            <span class="slider-switch"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row" style="margin-top: 10px;">
+                        <div class="toggle-text">
+                            <strong>Mostrar puntos contadores (matriz LED)</strong>
+                            <span>Muestra u oculta la barra visual de 60 puntos debajo del reloj en ambas pantallas.</span>
+                        </div>
+                        <label class="switch">
+                            <input id="toggle-show-dots" type="checkbox">
+                            <span class="slider-switch"></span>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- 4. Posición y Tamaño del Reloj en Pantalla -->
+                <section class="card">
+                    <div class="card-header">
+                        <span class="card-title">4. Posición y Tamaño del Reloj</span>
+                        <button id="btn-reset-transform" type="button" class="btn" style="padding: 5px 10px; font-size: 0.74rem;">
+                            Restablecer Posición y Tamaño
+                        </button>
+                    </div>
+
+                    <div class="pos-size-grid">
+                        <!-- Pad Direccional Rápido (Arriba, Abajo, Izquierda, Derecha, Centrar) -->
+                        <div class="dpad-box" title="Mantén presionado para mover continuamente">
+                            <div></div>
+                            <button type="button" class="dpad-btn" data-move-y="-2" title="Mover Arriba (-2%)">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                            </button>
+                            <div></div>
+
+                            <button type="button" class="dpad-btn" data-move-x="-2" title="Mover Izquierda (-2%)">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                            </button>
+                            <button type="button" id="btn-center-clock" class="dpad-btn dpad-center" title="Centrar Reloj (0%, 0%)">
+                                0,0
+                            </button>
+                            <button type="button" class="dpad-btn" data-move-x="2" title="Mover Derecha (+2%)">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </button>
+
+                            <div></div>
+                            <button type="button" class="dpad-btn" data-move-y="2" title="Mover Abajo (+2%)">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div></div>
+                        </div>
+
+                        <!-- Sliders Precisos de Posición X, Posición Y y Escala -->
+                        <div class="sliders-stack">
+                            <div>
+                                <div class="range-header">
+                                    <span>Posición Horizontal (Eje X)</span>
+                                    <strong id="pos-x-value-text" class="mono-digits" style="color: var(--accent);">0%</strong>
+                                </div>
+                                <input id="input-pos-x" type="range" min="-45" max="45" step="1" value="0">
+                            </div>
+
+                            <div>
+                                <div class="range-header">
+                                    <span>Posición Vertical (Eje Y)</span>
+                                    <strong id="pos-y-value-text" class="mono-digits" style="color: var(--accent);">0%</strong>
+                                </div>
+                                <input id="input-pos-y" type="range" min="-45" max="45" step="1" value="0">
+                            </div>
+
+                            <div>
+                                <div class="range-header">
+                                    <span>Tamaño / Escala del Reloj</span>
+                                    <strong id="scale-value-text" class="mono-digits" style="color: var(--accent);">100%</strong>
+                                </div>
+                                <div class="scale-control-row">
+                                    <button type="button" id="btn-scale-down" class="btn mini-step-btn" title="Reducir tamaño (-5%)">-</button>
+                                    <input id="input-scale" type="range" min="30" max="200" step="5" value="100">
+                                    <button type="button" id="btn-scale-up" class="btn mini-step-btn" title="Aumentar tamaño (+5%)">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. Imagen de Fondo de Proyección -->
+                <section class="card">
+                    <div class="card-header">
+                        <span class="card-title">5. Imagen de Fondo en Proyección</span>
+                        <span id="bg-status-label" class="badge">Fondo negro</span>
+                    </div>
+
+                    <div class="bg-config-grid">
+                        <div class="bg-thumb-box">
+                            <img id="bg-thumbnail-img" src="" alt="Vista previa de fondo" class="hidden">
+                            <div id="bg-thumbnail-overlay" class="bg-thumb-overlay hidden" style="opacity: 0.45;"></div>
+                            <span id="bg-thumbnail-placeholder" class="bg-thumb-placeholder">Sin imagen cargada</span>
+                        </div>
+
+                        <div class="bg-controls-col">
+                            <div class="bg-buttons-row">
+                                <label for="input-bg-file" class="btn" style="cursor: pointer;">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                                    </svg>
+                                    Cargar Imagen (JPG, PNG, WebP)
+                                </label>
+                                <input id="input-bg-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+
+                                <button id="btn-remove-bg" type="button" class="btn btn-danger-soft hidden">
+                                    Quitar Imagen
+                                </button>
+                            </div>
+
+                            <div>
+                                <div class="range-header">
+                                    <span>Oscurecimiento de fondo (legibilidad)</span>
+                                    <strong id="overlay-value-text" class="mono-digits" style="color: var(--accent);">45%</strong>
+                                </div>
+                                <input id="input-bg-overlay" type="range" min="0" max="90" step="5" value="45">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- COLUMNA DERECHA: Vista Previa en Vivo Sincronizada -->
+            <div class="col-stack">
+                <section class="card" style="height: 100%; display: flex; flex-direction: column;">
+                    <div class="card-header">
+                        <span class="card-title">Vista Previa en Vivo (Pantalla Proyección)</span>
+                        <span class="badge">16:9</span>
+                    </div>
+
+                    <div id="preview-stage" class="preview-stage">
+                        <div id="preview-bg-image" class="stage-bg-layer"></div>
+                        <div id="preview-bg-overlay" class="stage-overlay-layer" style="opacity: 0.45;"></div>
+
+                        <div id="preview-stage-content" class="stage-content">
+                            <div id="preview-title" class="preview-title-text"></div>
+                            <div id="preview-digits" class="preview-digits-text mono-digits">10:00</div>
+                            <div id="preview-status-msg" class="preview-status-text hidden">TIEMPO CUMPLIDO</div>
+                            <div id="preview-dots-grid" class="dots-matrix preview-dots hidden"></div>
+                        </div>
+                    </div>
+
+                    <div class="guide-box">
+                        <strong>Instrucciones rápidas (Doble Pantalla + App Android):</strong>
+                        <ul>
+                            <li><b>Proyección Windows:</b> Usa <kbd>Win</kbd> + <kbd>P</kbd> (Extender), abre <b>Abrir Pantalla de Proyección</b>, muévela al 2° monitor y pulsa <kbd>F11</kbd>.</li>
+                            <li><b>Monitoreo en Android:</b> Pulsa <b>Copiar Link Android</b> o abre este archivo con <code>?view=mobile</code> en Chrome de Android y selecciona tu <b>SALA</b>.</li>
+                            <li><b>App Instalable:</b> En Chrome de Android, toca el menú <b>⋮ &rarr; Agregar a pantalla de inicio</b> para usar el Módulo Central como app nativa.</li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODO 2: VISTA DE PROYECCIÓN (?view=projector)                         -->
+    <!-- ===================================================================== -->
+    <div id="projector-view" class="hidden">
+        <div id="proj-bg-image" class="stage-bg-layer"></div>
+        <div id="proj-bg-overlay" class="stage-overlay-layer" style="opacity: 0.45;"></div>
+
+        <!-- Botones discretos que aparecen al mover el mouse -->
+        <div id="proj-floating-controls" class="proj-floating-controls">
+            <span id="proj-room-badge" class="proj-floating-btn mono-digits" style="cursor: default;">SALA-1</span>
+            <button id="btn-proj-back-control" type="button" class="proj-floating-btn" title="Volver al Panel de Control">
+                Panel de Control
+            </button>
+            <button id="btn-proj-fullscreen" type="button" class="proj-floating-btn" title="Pantalla Completa (F11)">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                </svg>
+                Pantalla Completa (F11)
+            </button>
+        </div>
+
+        <div id="proj-stage-content" class="stage-content">
+            <div id="proj-title" class="proj-title-text"></div>
+            <div id="proj-digits" class="proj-digits-text mono-digits">10:00</div>
+            <div id="proj-status-msg" class="proj-status-text hidden">TIEMPO CUMPLIDO</div>
+            <div id="proj-dots-grid" class="dots-matrix proj-dots hidden"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODO 3: MÓDULO CENTRAL / APP MÓVIL ANDROID (?view=mobile)             -->
+    <!-- ===================================================================== -->
+    <div id="mobile-central-view" class="hidden">
+        <header class="mobile-header">
+            <div class="brand">
+                <div class="brand-dot" id="mob-brand-dot"></div>
+                <div>
+                    <h1 style="font-size: 1rem;">CronoStage <span>CENTRAL</span></h1>
+                    <p style="font-size: 0.7rem;">Monitor &amp; Control Remoto Android</p>
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="mob-cloud-pill" class="cloud-status-pill">
+                    <span class="cloud-dot"></span>
+                    <span id="mob-cloud-text">Local</span>
+                </span>
+                <button id="btn-mob-to-desktop" type="button" class="btn" style="padding: 6px 10px; font-size: 0.74rem;">
+                    PC
+                </button>
+            </div>
+        </header>
+
+        <div class="mobile-container">
+            <!-- Selector de Sala Activa -->
+            <section class="card" style="padding: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label for="mob-room-input" class="field-label" style="margin-bottom: 4px;">Código de Sala / Pantalla a Controlar</label>
+                        <input id="mob-room-input" type="text" maxlength="16" value="SALA-1" class="input-control mono-digits" style="font-weight: 800; text-transform: uppercase; padding: 8px 10px;">
+                    </div>
+                    <button id="btn-mob-connect-room" type="button" class="btn btn-primary" style="margin-top: 18px; padding: 10px 14px;">
+                        Conectar
+                    </button>
+                </div>
+            </section>
+
+            <!-- Monitor Principal en Vivo de la Sala Seleccionada -->
+            <section class="mobile-monitor-card">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                    <span id="mob-active-room-label" class="badge mono-digits">SALA-1</span>
+                    <span id="mob-state-badge" class="badge">LISTO</span>
+                </div>
+
+                <div id="mob-title-display" style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-muted); min-height: 1.2em;"></div>
+                <div id="mob-digits-display" class="mobile-digits mono-digits" style="color: #10b981;">10:00</div>
+                <div id="mob-expired-msg" class="hidden" style="font-size: 0.9rem; font-weight: 800; letter-spacing: 0.18em; color: #ef4444; margin-bottom: 8px;">TIEMPO CUMPLIDO</div>
+
+                <!-- Controles Táctiles Grandes -->
+                <div class="mobile-big-actions" style="margin-top: 16px;">
+                    <button id="btn-mob-start" type="button" class="btn btn-primary">
+                        ▶ Iniciar
+                    </button>
+                    <button id="btn-mob-pause" type="button" class="btn btn-warning">
+                        ❚❚ Pausar
+                    </button>
+                    <button id="btn-mob-reset" type="button" class="btn btn-full">
+                        ↺ Reiniciar Tiempo
+                    </button>
+                </div>
+
+                <div class="adjust-grid" style="margin-top: 12px;">
+                    <button type="button" data-mob-adjust="-60" class="btn">- 1m</button>
+                    <button type="button" data-mob-adjust="60" class="btn">+ 1m</button>
+                    <button type="button" data-mob-adjust="-10" class="btn">- 10s</button>
+                    <button type="button" data-mob-adjust="10" class="btn">+ 10s</button>
+                </div>
+            </section>
+
+            <!-- Ajustes Rápidos Remotos (Tiempo y Mensaje en Pantalla) -->
+            <section class="card" style="padding: 16px;">
+                <div class="card-header">
+                    <span class="card-title">Ajuste Rápido Remoto</span>
+                </div>
+
+                <div class="presets-row" style="margin-bottom: 12px;">
+                    <button type="button" data-mob-preset="5" class="btn preset-btn">5m</button>
+                    <button type="button" data-mob-preset="10" class="btn preset-btn">10m</button>
+                    <button type="button" data-mob-preset="15" class="btn preset-btn">15m</button>
+                    <button type="button" data-mob-preset="20" class="btn preset-btn">20m</button>
+                    <button type="button" data-mob-preset="30" class="btn preset-btn">30m</button>
+                </div>
+
+                <div class="input-group">
+                    <input id="mob-title-input" type="text" maxlength="80" placeholder="Enviar mensaje a pantalla..." class="input-control" style="font-size: 0.85rem;">
+                    <button id="btn-mob-send-title" type="button" class="btn btn-primary" style="padding: 8px 14px;">Enviar</button>
+                </div>
+            </section>
+
+            <!-- Monitor Central Multi-Sala (Todas las pantallas activas en la nube) -->
+            <section class="card" style="padding: 16px;">
+                <div class="card-header">
+                    <span class="card-title">Monitor Central de Salas Activas</span>
+                    <span id="mob-rooms-count" class="badge mono-digits">1</span>
+                </div>
+                <div id="mob-rooms-grid" class="rooms-grid"></div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Notificación Toast -->
+    <div id="toast-notification" class="toast">
+        <span class="toast-dot"></span>
+        <span id="toast-message">Mensaje</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        (function () {
+            'use strict';
+
+            // Detectar modo de vista (?view=projector, ?view=mobile o Panel de Control)
+            const urlParams = new URLSearchParams(window.location.search);
+            const viewMode = urlParams.get('view') || 'control';
+            const isProjectorMode = viewMode === 'projector';
+            const isMobileMode = viewMode === 'mobile';
+            const isControlMode = !isProjectorMode && !isMobileMode;
+
+            // Código de sala sincronizada (por URL ?room=SALA-1 o localStorage)
+            const STORAGE_KEY_ROOM = 'timer_dual_screen_room_v1';
+            const initialRoom = (urlParams.get('room') || localStorage.getItem(STORAGE_KEY_ROOM) || 'SALA-1')
+                .trim()
+                .toUpperCase()
+                .replace(/[^A-Z0-9_-]/g, '') || 'SALA-1';
+
+            let currentRoomId = initialRoom;
+            try {
+                localStorage.setItem(STORAGE_KEY_ROOM, currentRoomId);
+            } catch (e) {}
+
+            // Canal local y claves de respaldo en localStorage
+            const CHANNEL_NAME = 'timer_dual_screen_channel';
+            const STORAGE_KEY_STATE = 'timer_dual_screen_state_v3';
+            const STORAGE_KEY_BG = 'timer_dual_screen_bg_v3';
+            const STORAGE_KEY_PRESETS = 'timer_dual_screen_custom_presets_v1';
+
+            const channel = new BroadcastChannel(CHANNEL_NAME);
+
+            // Estado centralizado del temporizador
+            let timerState = {
+                roomId: currentRoomId,
+                totalDurationMs: 10 * 60 * 1000,
+                remainingMs: 10 * 60 * 1000,
+                endTimestamp: null,
+                isRunning: false,
+                title: '',
+                clockColor: '#10b981',     // Color personalizado elegido por el usuario
+                autoAlerts: true,          // Cambiar a ámbar (<=30s) y rojo (<=10s) automáticamente
+                showDots: false,           // Ocultar puntos contadores por defecto
+                bgOverlay: 0.45,           // Oscurecimiento del fondo (0.0 a 0.9)
+                hasBgImage: false,
+                posX: 0,                   // Posición horizontal (-45% a +45%)
+                posY: 0,                   // Posición vertical (-45% a +45%)
+                scale: 100,                // Tamaño / Escala (30% a 200%)
+                updatedAt: Date.now()
+            };
+
+            let cachedBgDataUrl = null;
+            const TOTAL_DOTS = 60;
+            let previewDots = [];
+            let projDots = [];
+            let toastTimeout = null;
+
+            // Variables de sincronización en la nube (Firestore)
+            let cloudDb = null;
+            let cloudUser = null;
+            let cloudAppId = 'default-app-id';
+            let unsubscribeRoomDoc = null;
+            let unsubscribeAllRooms = null;
+            let allCloudRooms = {};
+            let lastAppliedRemoteTimestamp = 0;
+
+            const controlPanelView = document.getElementById('control-panel-view');
+            const projectorView = document.getElementById('projector-view');
+            const mobileCentralView = document.getElementById('mobile-central-view');
+
+            /**
+             * Calcula el tiempo restante exacto en milisegundos usando marca de tiempo absoluta
+             */
+            function getExactRemainingMs() {
+                if (timerState.isRunning && timerState.endTimestamp) {
+                    return Math.max(0, timerState.endTimestamp - Date.now());
+                }
+                return Math.max(0, timerState.remainingMs || 0);
+            }
+
+            /**
+             * Formatea milisegundos en MM:SS (o HH:MM:SS si supera 60 minutos)
+             */
+            function formatTimeMMSS(ms) {
+                const totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+
+                if (hours > 0) {
+                    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                }
+                return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            }
+
+            /**
+             * Convierte un color hexadecimal (#RRGGBB) a formato rgba()
+             */
+            function hexToRgba(hex, alpha) {
+                const cleanHex = (hex || '#10b981').replace('#', '');
+                const fullHex = cleanHex.length === 3
+                    ? cleanHex.split('').map(c => c + c).join('')
+                    : cleanHex.padEnd(6, '0');
+                const num = parseInt(fullHex, 16);
+                const r = (num >> 16) & 255;
+                const g = (num >> 8) & 255;
+                const b = num & 255;
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+
+            /**
+             * Construye la matriz de 60 puntos LED en el contenedor indicado
+             */
+            function buildDotsMatrix(container) {
+                if (!container) return [];
+                container.innerHTML = '';
+                const dots = [];
+                for (let i = 0; i < TOTAL_DOTS; i++) {
+                    const dot = document.createElement('div');
+                    dot.className = 'led-dot';
+                    container.appendChild(dot);
+                    dots.push(dot);
+                }
+                return dots;
+            }
+
+            /**
+             * Muestra una notificación temporal discreta en la esquina inferior derecha
+             */
+            function showToast(message) {
+                const toast = document.getElementById('toast-notification');
+                const toastMsg = document.getElementById('toast-message');
+                if (!toast || !toastMsg) return;
+
+                toastMsg.textContent = message;
+                toast.classList.add('show');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 2800);
+            }
+
+            /**
+             * Aplica la transformación de posición (posX, posY) y escala (scale) en la vista activa
+             */
+            function applyClockTransform() {
+                const x = Math.min(45, Math.max(-45, Number(timerState.posX) || 0));
+                const y = Math.min(45, Math.max(-45, Number(timerState.posY) || 0));
+                const s = Math.min(200, Math.max(30, Number(timerState.scale) || 100)) / 100;
+
+                const target = isProjectorMode
+                    ? document.getElementById('proj-stage-content')
+                    : document.getElementById('preview-stage-content');
+                const stage = isProjectorMode ? projectorView : document.getElementById('preview-stage');
+
+                if (target) {
+                    const stageHeight = (stage && stage.clientHeight) ? stage.clientHeight : window.innerHeight;
+                    const offsetYpx = (y / 100) * stageHeight;
+                    target.style.transform = `translate(${x}%, ${offsetYpx}px) scale(${s})`;
+                }
+            }
+
+            /**
+             * Actualiza los sliders y etiquetas numéricas de Posición y Tamaño en el Panel de Control
+             */
+            function updateTransformControlsUI() {
+                if (!isControlMode) return;
+                const x = Math.min(45, Math.max(-45, Number(timerState.posX) || 0));
+                const y = Math.min(45, Math.max(-45, Number(timerState.posY) || 0));
+                const sc = Math.min(200, Math.max(30, Number(timerState.scale) || 100));
+
+                const inputPosX = document.getElementById('input-pos-x');
+                const inputPosY = document.getElementById('input-pos-y');
+                const inputScale = document.getElementById('input-scale');
+                const posXText = document.getElementById('pos-x-value-text');
+                const posYText = document.getElementById('pos-y-value-text');
+                const scaleText = document.getElementById('scale-value-text');
+
+                if (inputPosX) inputPosX.value = x;
+                if (inputPosY) inputPosY.value = y;
+                if (inputScale) inputScale.value = sc;
+                if (posXText) posXText.textContent = `${x > 0 ? '+' : ''}${x}%`;
+                if (posYText) posYText.textContent = `${y > 0 ? '+' : ''}${y}%`;
+                if (scaleText) scaleText.textContent = `${sc}%`;
+            }
+
+            /**
+             * Guarda el estado en localStorage, BroadcastChannel y Nube (Firestore)
+             */
+            function broadcastState(includeBgImage = false, pushToCloud = true) {
+                timerState.roomId = currentRoomId;
+                timerState.updatedAt = Date.now();
+                lastAppliedRemoteTimestamp = timerState.updatedAt;
+
+                try {
+                    localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(timerState));
+                } catch (e) {
+                    console.warn('No se pudo guardar estado en localStorage:', e);
+                }
+
+                const payload = {
+                    type: 'SYNC_STATE',
+                    state: timerState
+                };
+                if (includeBgImage) {
+                    payload.bgDataUrl = cachedBgDataUrl;
+                }
+                channel.postMessage(payload);
+
+                if (pushToCloud) {
+                    syncStateToCloud();
+                }
+            }
+
+            /**
+             * Publica el estado actual de la sala en Firestore para monitoreo Android/remoto
+             */
+            async function syncStateToCloud() {
+                if (!cloudDb || !cloudUser || !currentRoomId) return;
+                try {
+                    const roomDocRef = doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'cronostage_rooms', currentRoomId);
+                    const cloudPayload = {
+                        roomId: currentRoomId,
+                        totalDurationMs: Number(timerState.totalDurationMs) || 600000,
+                        remainingMs: Number(timerState.remainingMs) || 0,
+                        endTimestamp: timerState.endTimestamp || null,
+                        isRunning: Boolean(timerState.isRunning),
+                        title: String(timerState.title || ''),
+                        clockColor: String(timerState.clockColor || '#10b981'),
+                        autoAlerts: timerState.autoAlerts !== false,
+                        showDots: Boolean(timerState.showDots),
+                        bgOverlay: Number(timerState.bgOverlay ?? 0.45),
+                        posX: Number(timerState.posX) || 0,
+                        posY: Number(timerState.posY) || 0,
+                        scale: Number(timerState.scale) || 100,
+                        updatedAt: Number(timerState.updatedAt) || Date.now()
+                    };
+                    await setDoc(roomDocRef, cloudPayload, { merge: true });
+                } catch (err) {
+                    console.warn('Error sincronizando con la nube:', err);
+                }
+            }
+
+            /**
+             * Actualiza el indicador visual de conexión remota en PC y Móvil
+             */
+            function updateCloudConnectionBadge(isConnected) {
+                const pcPill = document.getElementById('cloud-status-pill');
+                const pcText = document.getElementById('cloud-status-text');
+                const mobPill = document.getElementById('mob-cloud-pill');
+                const mobText = document.getElementById('mob-cloud-text');
+
+                if (pcPill && pcText) {
+                    pcPill.classList.toggle('online', isConnected);
+                    pcText.textContent = isConnected ? 'Nube Activa' : 'Local';
+                }
+                if (mobPill && mobText) {
+                    mobPill.classList.toggle('online', isConnected);
+                    mobText.textContent = isConnected ? 'En Línea' : 'Local';
+                }
+            }
+
+            /**
+             * Suscribe la vista activa a los cambios en tiempo real de la sala en Firestore
+             */
+            function subscribeToCloudRoom(roomId) {
+                if (!cloudDb || !cloudUser) return;
+                if (unsubscribeRoomDoc) {
+                    unsubscribeRoomDoc();
+                    unsubscribeRoomDoc = null;
+                }
+
+                const cleanId = (roomId || 'SALA-1').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SALA-1';
+                currentRoomId = cleanId;
+                try {
+                    localStorage.setItem(STORAGE_KEY_ROOM, currentRoomId);
+                } catch (e) {}
+
+                const projRoomBadge = document.getElementById('proj-room-badge');
+                if (projRoomBadge) projRoomBadge.textContent = currentRoomId;
+                const mobRoomLabel = document.getElementById('mob-active-room-label');
+                if (mobRoomLabel) mobRoomLabel.textContent = currentRoomId;
+
+                const roomDocRef = doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'cronostage_rooms', currentRoomId);
+                unsubscribeRoomDoc = onSnapshot(roomDocRef, (snapshot) => {
+                    if (!snapshot.exists()) {
+                        // Si la sala aún no existe en la nube y estamos en PC, la inicializamos
+                        if (isControlMode) {
+                            syncStateToCloud();
+                        }
+                        return;
+                    }
+
+                    const remoteData = snapshot.data();
+                    if (!remoteData) return;
+
+                    // Evitar aplicar ecos antiguos propios
+                    if (remoteData.updatedAt && remoteData.updatedAt <= lastAppliedRemoteTimestamp) {
+                        return;
+                    }
+                    lastAppliedRemoteTimestamp = remoteData.updatedAt || Date.now();
+
+                    const prevHasBg = timerState.hasBgImage;
+                    timerState = {
+                        ...timerState,
+                        ...remoteData,
+                        hasBgImage: prevHasBg
+                    };
+
+                    // Replicar también por BroadcastChannel local por si el proyector está en la misma PC
+                    channel.postMessage({ type: 'SYNC_STATE', state: timerState });
+
+                    applyClockTransform();
+                    renderVisualFrame();
+
+                    if (isControlMode) {
+                        const toggleDotsEl = document.getElementById('toggle-show-dots');
+                        const toggleAlertsEl = document.getElementById('toggle-auto-alerts');
+                        const inputTitleEl = document.getElementById('input-title');
+                        if (toggleDotsEl) toggleDotsEl.checked = Boolean(timerState.showDots);
+                        if (toggleAlertsEl) toggleAlertsEl.checked = timerState.autoAlerts !== false;
+                        if (inputTitleEl && document.activeElement !== inputTitleEl) {
+                            inputTitleEl.value = timerState.title || '';
+                        }
+                        updateControlStatusBadge();
+                        updateColorPickerUI();
+                        updateTransformControlsUI();
+                    } else if (isMobileMode) {
+                        const mobTitleIn = document.getElementById('mob-title-input');
+                        if (mobTitleIn && document.activeElement !== mobTitleIn) {
+                            mobTitleIn.value = timerState.title || '';
+                        }
+                        renderMobileMonitorUI();
+                    }
+                }, (error) => {
+                    console.warn('Error en suscripción de sala:', error);
+                });
+            }
+
+            /**
+             * En el Módulo Central Android, escucha todas las salas activas para el panel multi-sala
+             */
+            function subscribeToAllCloudRooms() {
+                if (!cloudDb || !cloudUser || !isMobileMode) return;
+                if (unsubscribeAllRooms) unsubscribeAllRooms();
+
+                const roomsColRef = collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'cronostage_rooms');
+                unsubscribeAllRooms = onSnapshot(roomsColRef, (querySnap) => {
+                    const updatedMap = {};
+                    querySnap.forEach((docSnap) => {
+                        updatedMap[docSnap.id] = docSnap.data();
+                    });
+                    allCloudRooms = updatedMap;
+                    renderAllRoomsGrid();
+                }, (error) => {
+                    console.warn('Error listando salas remotas:', error);
+                });
+            }
+
+            /**
+             * Inicializa Firebase Auth + Firestore para sincronización en tiempo real
+             */
+            async function initCloudSync() {
+                try {
+                    if (typeof __firebase_config === 'undefined') {
+                        updateCloudConnectionBadge(false);
+                        return;
+                    }
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    cloudDb = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        cloudUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        cloudUser = cred.user;
+                    }
+
+                    if (cloudUser) {
+                        updateCloudConnectionBadge(true);
+                        subscribeToCloudRoom(currentRoomId);
+                        if (isMobileMode) {
+                            subscribeToAllCloudRooms();
+                        }
+                    }
+                } catch (err) {
+                    console.warn('Modo local activo (sin nube):', err);
+                    updateCloudConnectionBadge(false);
+                }
+            }
+
+            /**
+             * Renderiza el monitor principal en la vista móvil Android
+             */
+            function renderMobileMonitorUI() {
+                if (!isMobileMode) return;
+                const remMs = getExactRemainingMs();
+                const remSeconds = Math.ceil(remMs / 1000);
+                const formatted = formatTimeMMSS(remMs);
+                const isExpired = remMs <= 0;
+                const activeColor = resolveActiveColor(remMs, remSeconds);
+
+                const digitsEl = document.getElementById('mob-digits-display');
+                const titleEl = document.getElementById('mob-title-display');
+                const expiredEl = document.getElementById('mob-expired-msg');
+                const stateBadge = document.getElementById('mob-state-badge');
+                const brandDot = document.getElementById('mob-brand-dot');
+
+                if (digitsEl) {
+                    digitsEl.textContent = formatted;
+                    digitsEl.style.color = activeColor;
+                    digitsEl.classList.toggle('animate-time-up', isExpired);
+                }
+                if (titleEl) {
+                    titleEl.textContent = timerState.title || 'Sin título asignado';
+                }
+                if (expiredEl) {
+                    expiredEl.classList.toggle('hidden', !isExpired);
+                    expiredEl.classList.toggle('animate-time-up', isExpired);
+                }
+                if (brandDot) {
+                    brandDot.style.backgroundColor = activeColor;
+                    brandDot.style.boxShadow = `0 0 12px ${activeColor}`;
+                }
+                if (stateBadge) {
+                    if (timerState.isRunning) {
+                        stateBadge.textContent = 'EN CURSO';
+                        stateBadge.className = 'badge badge-running';
+                    } else if (isExpired) {
+                        stateBadge.textContent = 'FINALIZADO';
+                        stateBadge.className = 'badge badge-expired';
+                    } else if (remMs < timerState.totalDurationMs) {
+                        stateBadge.textContent = 'PAUSADO';
+                        stateBadge.className = 'badge badge-paused';
+                    } else {
+                        stateBadge.textContent = 'LISTO';
+                        stateBadge.className = 'badge';
+                    }
+                }
+            }
+
+            /**
+             * Renderiza la cuadrícula multi-sala en tiempo real dentro del Módulo Central Android
+             */
+            function renderAllRoomsGrid() {
+                if (!isMobileMode) return;
+                const gridEl = document.getElementById('mob-rooms-grid');
+                const countBadge = document.getElementById('mob-rooms-count');
+                if (!gridEl) return;
+
+                const entries = Object.values(allCloudRooms);
+                if (!entries.some(r => r.roomId === currentRoomId)) {
+                    entries.unshift(timerState);
+                }
+
+                entries.sort((a, b) => (a.roomId || '').localeCompare(b.roomId || ''));
+                if (countBadge) countBadge.textContent = String(entries.length);
+
+                gridEl.innerHTML = '';
+                entries.forEach((roomData) => {
+                    const rId = roomData.roomId || 'SALA-1';
+                    const rRemMs = (roomData.isRunning && roomData.endTimestamp)
+                        ? Math.max(0, roomData.endTimestamp - Date.now())
+                        : Math.max(0, roomData.remainingMs || 0);
+                    const rColor = roomData.clockColor || '#10b981';
+
+                    const tile = document.createElement('button');
+                    tile.type = 'button';
+                    tile.className = 'room-monitor-tile' + (rId === currentRoomId ? ' active-room' : '');
+
+                    const header = document.createElement('div');
+                    header.className = 'room-tile-header';
+                    header.innerHTML = `<span class="mono-digits">${rId}</span><span>${roomData.isRunning ? '● LIVE' : '❚❚'}</span>`;
+
+                    const timeDiv = document.createElement('div');
+                    timeDiv.className = 'room-tile-time mono-digits';
+                    timeDiv.style.color = rRemMs <= 0 ? '#ef4444' : rColor;
+                    timeDiv.textContent = formatTimeMMSS(rRemMs);
+
+                    const titleDiv = document.createElement('div');
+                    titleDiv.className = 'room-tile-title';
+                    titleDiv.textContent = roomData.title || 'Sin título';
+
+                    tile.appendChild(header);
+                    tile.appendChild(timeDiv);
+                    tile.appendChild(titleDiv);
+
+                    tile.addEventListener('click', () => {
+                        const mobInput = document.getElementById('mob-room-input');
+                        if (mobInput) mobInput.value = rId;
+                        subscribeToCloudRoom(rId);
+                        showToast(`Conectado a ${rId}`);
+                    });
+
+                    gridEl.appendChild(tile);
+                });
+            }
+
+            /**
+             * Aplica la transformación de posición (posX, posY) y escala (scale) en la vista activa
+             */
+            function applyBackgroundVisuals() {
+                const overlayVal = timerState.bgOverlay;
+
+                if (!isProjectorMode) {
+                    const prevImg = document.getElementById('preview-bg-image');
+                    const prevOverlay = document.getElementById('preview-bg-overlay');
+                    const thumbImg = document.getElementById('bg-thumbnail-img');
+                    const thumbOverlay = document.getElementById('bg-thumbnail-overlay');
+                    const thumbPlaceholder = document.getElementById('bg-thumbnail-placeholder');
+                    const btnRemoveBg = document.getElementById('btn-remove-bg');
+                    const bgStatusLabel = document.getElementById('bg-status-label');
+
+                    if (prevOverlay) prevOverlay.style.opacity = overlayVal;
+                    if (thumbOverlay) thumbOverlay.style.opacity = overlayVal;
+
+                    if (timerState.hasBgImage && cachedBgDataUrl) {
+                        if (prevImg) prevImg.style.backgroundImage = `url("${cachedBgDataUrl}")`;
+                        if (thumbImg) {
+                            thumbImg.src = cachedBgDataUrl;
+                            thumbImg.classList.remove('hidden');
+                        }
+                        if (thumbOverlay) thumbOverlay.classList.remove('hidden');
+                        if (thumbPlaceholder) thumbPlaceholder.classList.add('hidden');
+                        if (btnRemoveBg) btnRemoveBg.classList.remove('hidden');
+                        if (bgStatusLabel) {
+                            bgStatusLabel.textContent = 'Imagen activa';
+                            bgStatusLabel.className = 'badge badge-running';
+                        }
+                    } else {
+                        if (prevImg) prevImg.style.backgroundImage = 'none';
+                        if (thumbImg) {
+                            thumbImg.src = '';
+                            thumbImg.classList.add('hidden');
+                        }
+                        if (thumbOverlay) thumbOverlay.classList.add('hidden');
+                        if (thumbPlaceholder) thumbPlaceholder.classList.remove('hidden');
+                        if (btnRemoveBg) btnRemoveBg.classList.add('hidden');
+                        if (bgStatusLabel) {
+                            bgStatusLabel.textContent = 'Fondo negro';
+                            bgStatusLabel.className = 'badge';
+                        }
+                    }
+                } else {
+                    const projImg = document.getElementById('proj-bg-image');
+                    const projOverlay = document.getElementById('proj-bg-overlay');
+                    if (projOverlay) projOverlay.style.opacity = overlayVal;
+                    if (projImg) {
+                        projImg.style.backgroundImage = (timerState.hasBgImage && cachedBgDataUrl)
+                            ? `url("${cachedBgDataUrl}")`
+                            : 'none';
+                    }
+                }
+            }
+
+            /**
+             * Determina el color activo del reloj según la elección del usuario y las alertas opcionales
+             */
+            function resolveActiveColor(remMs, remSeconds) {
+                const userColor = timerState.clockColor || '#10b981';
+
+                if (remMs <= 0) {
+                    return timerState.autoAlerts ? '#ef4444' : userColor;
+                }
+
+                if (timerState.autoAlerts) {
+                    if (remSeconds <= 10) return '#ef4444';
+                    if (remSeconds <= 30) return '#fbbf24';
+                }
+
+                return userColor;
+            }
+
+            /**
+             * Renderiza dígitos, título, brillo y matriz de 60 puntos en tiempo real
+             */
+            function renderVisualFrame() {
+                const remMs = getExactRemainingMs();
+                const remSeconds = Math.ceil(remMs / 1000);
+                const formattedTime = formatTimeMMSS(remMs);
+                const isExpired = remMs <= 0;
+
+                // Detener automáticamente al llegar a 00:00
+                if (timerState.isRunning && isExpired) {
+                    timerState.isRunning = false;
+                    timerState.remainingMs = 0;
+                    timerState.endTimestamp = null;
+                    if (isControlMode) {
+                        updateControlStatusBadge();
+                        broadcastState(false);
+                    }
+                }
+
+                if (isMobileMode) {
+                    renderMobileMonitorUI();
+                    renderAllRoomsGrid();
+                    return;
+                }
+
+                const activeColor = resolveActiveColor(remMs, remSeconds);
+
+                // Calcular puntos encendidos (proporcional al tiempo total configurado)
+                let activeDotsCount = 0;
+                if (remMs > 0 && timerState.totalDurationMs > 0) {
+                    const ratio = Math.min(1, Math.max(0, remMs / timerState.totalDurationMs));
+                    activeDotsCount = Math.ceil(ratio * TOTAL_DOTS);
+                }
+
+                if (isControlMode) {
+                    updateDisplayTarget({
+                        digitsEl: document.getElementById('preview-digits'),
+                        titleEl: document.getElementById('preview-title'),
+                        statusEl: document.getElementById('preview-status-msg'),
+                        dotsContainerEl: document.getElementById('preview-dots-grid'),
+                        dotsArray: previewDots,
+                        formattedTime,
+                        activeColor,
+                        activeDotsCount,
+                        isExpired,
+                        isLarge: false
+                    });
+                } else {
+                    updateDisplayTarget({
+                        digitsEl: document.getElementById('proj-digits'),
+                        titleEl: document.getElementById('proj-title'),
+                        statusEl: document.getElementById('proj-status-msg'),
+                        dotsContainerEl: document.getElementById('proj-dots-grid'),
+                        dotsArray: projDots,
+                        formattedTime,
+                        activeColor,
+                        activeDotsCount,
+                        isExpired,
+                        isLarge: true
+                    });
+                }
+            }
+
+            /**
+             * Aplica estilos y textos al contenedor visual correspondiente
+             */
+            function updateDisplayTarget({ digitsEl, titleEl, statusEl, dotsContainerEl, dotsArray, formattedTime, activeColor, activeDotsCount, isExpired, isLarge }) {
+                if (!digitsEl) return;
+
+                if (digitsEl.textContent !== formattedTime) {
+                    digitsEl.textContent = formattedTime;
+                }
+
+                // Título superior
+                if (titleEl) {
+                    titleEl.textContent = timerState.title || '';
+                    titleEl.style.display = timerState.title ? 'block' : 'none';
+                }
+
+                // Color y resplandor (glow) personalizado de los números
+                const glowSoft = hexToRgba(activeColor, 0.45);
+                digitsEl.style.color = activeColor;
+                digitsEl.style.textShadow = isLarge
+                    ? `0 6px 28px rgba(0, 0, 0, 0.92), 0 0 36px ${glowSoft}`
+                    : `0 3px 14px rgba(0, 0, 0, 0.9), 0 0 18px ${glowSoft}`;
+
+                if (isExpired) {
+                    digitsEl.classList.add('animate-time-up');
+                } else {
+                    digitsEl.classList.remove('animate-time-up');
+                }
+
+                // Mensaje de tiempo cumplido
+                if (statusEl) {
+                    statusEl.style.color = activeColor;
+                    if (isExpired) {
+                        statusEl.classList.remove('hidden');
+                        statusEl.classList.add('animate-time-up');
+                    } else {
+                        statusEl.classList.add('hidden');
+                        statusEl.classList.remove('animate-time-up');
+                    }
+                }
+
+                // Visibilidad y actualización de la matriz de 60 puntos LED
+                const shouldShowDots = Boolean(timerState.showDots);
+                if (dotsContainerEl) {
+                    dotsContainerEl.classList.toggle('hidden', !shouldShowDots);
+                }
+
+                if (shouldShowDots) {
+                    const dotGlow = hexToRgba(activeColor, 0.8);
+                    for (let i = 0; i < dotsArray.length; i++) {
+                        const dot = dotsArray[i];
+                        if (i < activeDotsCount) {
+                            dot.style.backgroundColor = activeColor;
+                            dot.style.boxShadow = isLarge ? `0 0 14px ${dotGlow}` : `0 0 6px ${dotGlow}`;
+                            dot.style.opacity = '1';
+                            dot.style.transform = 'scale(1)';
+                        } else {
+                            dot.style.backgroundColor = 'rgba(255, 255, 255, 0.14)';
+                            dot.style.boxShadow = 'none';
+                            dot.style.opacity = '0.42';
+                            dot.style.transform = 'scale(0.84)';
+                        }
+                    }
+                }
+            }
+
+            /**
+             * Actualiza el badge de estado en el Panel de Control
+             */
+            function updateControlStatusBadge() {
+                const badge = document.getElementById('state-indicator');
+                if (!badge) return;
+
+                const remMs = getExactRemainingMs();
+                if (timerState.isRunning) {
+                    badge.textContent = 'EN CURSO';
+                    badge.className = 'badge badge-running';
+                } else if (remMs <= 0) {
+                    badge.textContent = 'FINALIZADO';
+                    badge.className = 'badge badge-expired';
+                } else if (remMs < timerState.totalDurationMs) {
+                    badge.textContent = 'PAUSADO';
+                    badge.className = 'badge badge-paused';
+                } else {
+                    badge.textContent = 'LISTO';
+                    badge.className = 'badge';
+                }
+            }
+
+            /**
+             * Sincroniza la UI de selección de color en el Panel de Control
+             */
+            function updateColorPickerUI() {
+                const hex = (timerState.clockColor || '#10b981').toLowerCase();
+                const inputColor = document.getElementById('input-clock-color');
+                const hexBadge = document.getElementById('color-hex-badge');
+                const brandDot = document.getElementById('brand-accent-dot');
+
+                if (inputColor) inputColor.value = hex;
+                if (hexBadge) {
+                    hexBadge.textContent = hex.toUpperCase();
+                    hexBadge.style.color = hex;
+                    hexBadge.style.borderColor = hexToRgba(hex, 0.5);
+                }
+                if (brandDot) {
+                    brandDot.style.backgroundColor = hex;
+                    brandDot.style.boxShadow = `0 0 12px ${hex}`;
+                }
+
+                document.querySelectorAll('.swatch-btn').forEach(btn => {
+                    const btnColor = (btn.getAttribute('data-color') || '').toLowerCase();
+                    if (btnColor === hex) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            /**
+             * Carga estado e imagen desde localStorage al iniciar
+             */
+            function loadPersistedData() {
+                try {
+                    const savedState = localStorage.getItem(STORAGE_KEY_STATE);
+                    if (savedState) {
+                        timerState = { ...timerState, ...JSON.parse(savedState) };
+                    }
+                    const savedBg = localStorage.getItem(STORAGE_KEY_BG);
+                    if (savedBg) {
+                        cachedBgDataUrl = savedBg;
+                        timerState.hasBgImage = true;
+                    }
+                } catch (e) {
+                    console.warn('Error leyendo datos persistidos:', e);
+                }
+            }
+
+            /**
+             * Optimiza imágenes muy pesadas antes de guardar en Base64 para sincronización instantánea
+             */
+            function processImageToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = function (ev) {
+                        const img = new Image();
+                        img.onload = function () {
+                            const MAX_W = 1920;
+                            const MAX_H = 1080;
+                            let w = img.width;
+                            let h = img.height;
+
+                            if (w > MAX_W || h > MAX_H) {
+                                const ratio = Math.min(MAX_W / w, MAX_H / h);
+                                w = Math.round(w * ratio);
+                                h = Math.round(h * ratio);
+                            }
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, w, h);
+                            resolve(canvas.toDataURL('image/jpeg', 0.86));
+                        };
+                        img.onerror = reject;
+                        img.src = ev.target.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            /**
+             * Recepción de mensajes desde BroadcastChannel
+             */
+            channel.onmessage = function (event) {
+                const msg = event.data;
+                if (!msg) return;
+
+                if (msg.type === 'SYNC_STATE') {
+                    timerState = { ...timerState, ...msg.state };
+
+                    if (msg.bgDataUrl !== undefined) {
+                        cachedBgDataUrl = msg.bgDataUrl;
+                    } else if (timerState.hasBgImage && !cachedBgDataUrl) {
+                        try {
+                            cachedBgDataUrl = localStorage.getItem(STORAGE_KEY_BG);
+                        } catch (e) {}
+                    } else if (!timerState.hasBgImage) {
+                        cachedBgDataUrl = null;
+                    }
+
+                    applyBackgroundVisuals();
+                    applyClockTransform();
+                    renderVisualFrame();
+                    if (!isProjectorMode) {
+                        const toggleDotsEl = document.getElementById('toggle-show-dots');
+                        if (toggleDotsEl) toggleDotsEl.checked = Boolean(timerState.showDots);
+                        updateControlStatusBadge();
+                        updateColorPickerUI();
+                        updateTransformControlsUI();
+                    }
+                } else if (msg.type === 'REQUEST_SYNC' && !isProjectorMode) {
+                    broadcastState(true);
+                }
+            };
+
+            /**
+             * Respaldo adicional con evento 'storage' entre ventanas locales
+             */
+            window.addEventListener('storage', function (e) {
+                if (e.key === STORAGE_KEY_STATE && e.newValue) {
+                    try {
+                        timerState = { ...timerState, ...JSON.parse(e.newValue) };
+                        applyClockTransform();
+                        renderVisualFrame();
+                        if (!isProjectorMode) {
+                            const toggleDotsEl = document.getElementById('toggle-show-dots');
+                            if (toggleDotsEl) toggleDotsEl.checked = Boolean(timerState.showDots);
+                            updateControlStatusBadge();
+                            updateColorPickerUI();
+                            updateTransformControlsUI();
+                        }
+                    } catch (err) {}
+                } else if (e.key === STORAGE_KEY_BG) {
+                    cachedBgDataUrl = e.newValue || null;
+                    timerState.hasBgImage = Boolean(cachedBgDataUrl);
+                    applyBackgroundVisuals();
+                }
+            });
+
+            // =====================================================================
+            // INICIALIZACIÓN SEGÚN MODO ACTIVO
+            // =====================================================================
+            loadPersistedData();
+            initCloudSync();
+
+            if (isMobileMode) {
+                // --- MÓDULO CENTRAL / APP MÓVIL ANDROID ---
+                document.title = `Central Android (${currentRoomId}) - CronoStage PRO`;
+                mobileCentralView.classList.remove('hidden');
+
+                const mobRoomInput = document.getElementById('mob-room-input');
+                const mobRoomLabel = document.getElementById('mob-active-room-label');
+                const mobTitleInput = document.getElementById('mob-title-input');
+
+                mobRoomInput.value = currentRoomId;
+                mobRoomLabel.textContent = currentRoomId;
+                mobTitleInput.value = timerState.title || '';
+
+                renderMobileMonitorUI();
+                renderAllRoomsGrid();
+
+                // Conectar / Cambiar de sala
+                document.getElementById('btn-mob-connect-room').addEventListener('click', () => {
+                    const nextRoom = (mobRoomInput.value || 'SALA-1').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SALA-1';
+                    mobRoomInput.value = nextRoom;
+                    subscribeToCloudRoom(nextRoom);
+                    showToast(`Monitoreando sala ${nextRoom}`);
+                });
+
+                // Volver a vista PC
+                document.getElementById('btn-mob-to-desktop').addEventListener('click', () => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('view');
+                    url.searchParams.set('room', currentRoomId);
+                    window.location.href = url.toString();
+                });
+
+                // Iniciar remoto
+                document.getElementById('btn-mob-start').addEventListener('click', () => {
+                    if (timerState.isRunning) return;
+                    if (timerState.remainingMs <= 0) {
+                        timerState.remainingMs = timerState.totalDurationMs;
+                    }
+                    timerState.endTimestamp = Date.now() + timerState.remainingMs;
+                    timerState.isRunning = true;
+                    broadcastState(false, true);
+                    renderMobileMonitorUI();
+                });
+
+                // Pausar remoto
+                document.getElementById('btn-mob-pause').addEventListener('click', () => {
+                    if (!timerState.isRunning) return;
+                    timerState.remainingMs = getExactRemainingMs();
+                    timerState.endTimestamp = null;
+                    timerState.isRunning = false;
+                    broadcastState(false, true);
+                    renderMobileMonitorUI();
+                });
+
+                // Reiniciar remoto
+                document.getElementById('btn-mob-reset').addEventListener('click', () => {
+                    timerState.isRunning = false;
+                    timerState.endTimestamp = null;
+                    timerState.remainingMs = timerState.totalDurationMs;
+                    broadcastState(false, true);
+                    renderMobileMonitorUI();
+                    showToast('Tiempo reiniciado');
+                });
+
+                // Ajuste rápido de tiempo desde Android
+                document.querySelectorAll('[data-mob-adjust]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const deltaMs = parseInt(btn.getAttribute('data-mob-adjust'), 10) * 1000;
+                        const newRem = Math.max(0, getExactRemainingMs() + deltaMs);
+                        timerState.remainingMs = newRem;
+                        if (timerState.isRunning) {
+                            timerState.endTimestamp = Date.now() + newRem;
+                        }
+                        if (newRem > timerState.totalDurationMs) {
+                            timerState.totalDurationMs = newRem;
+                        }
+                        broadcastState(false, true);
+                        renderMobileMonitorUI();
+                    });
+                });
+
+                // Presets rápidos desde Android
+                document.querySelectorAll('[data-mob-preset]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const mins = parseInt(btn.getAttribute('data-mob-preset'), 10);
+                        const ms = mins * 60 * 1000;
+                        timerState.isRunning = false;
+                        timerState.endTimestamp = null;
+                        timerState.totalDurationMs = ms;
+                        timerState.remainingMs = ms;
+                        broadcastState(false, true);
+                        renderMobileMonitorUI();
+                        showToast(`Tiempo fijado en ${mins} min`);
+                    });
+                });
+
+                // Enviar mensaje/título remoto a la pantalla
+                document.getElementById('btn-mob-send-title').addEventListener('click', () => {
+                    timerState.title = mobTitleInput.value.trim();
+                    broadcastState(false, true);
+                    renderMobileMonitorUI();
+                    showToast('Mensaje actualizado en pantalla');
+                });
+
+            } else if (isProjectorMode) {
+                // --- VISTA DE PROYECCIÓN ---
+                document.title = `Proyección (${currentRoomId}) - CronoStage PRO`;
+                projectorView.classList.remove('hidden');
+                projDots = buildDotsMatrix(document.getElementById('proj-dots-grid'));
+
+                const projRoomBadge = document.getElementById('proj-room-badge');
+                if (projRoomBadge) projRoomBadge.textContent = currentRoomId;
+
+                applyBackgroundVisuals();
+                applyClockTransform();
+                renderVisualFrame();
+
+                // Solicitar estado completo al Panel de Control
+                channel.postMessage({ type: 'REQUEST_SYNC' });
+
+                // Botón Volver a Panel de Control
+                document.getElementById('btn-proj-back-control').addEventListener('click', () => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('view');
+                    window.location.href = url.toString();
+                });
+
+                // Botón Pantalla Completa (Fullscreen API / F11)
+                const btnFullscreen = document.getElementById('btn-proj-fullscreen');
+                btnFullscreen.addEventListener('click', () => {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    } else {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                });
+
+                // Auto-ocultar botones flotantes y cursor tras 3 segundos de inactividad
+                const floatingControls = document.getElementById('proj-floating-controls');
+                let idleTimer = null;
+                function handleMouseActivity() {
+                    floatingControls.style.opacity = '1';
+                    document.body.style.cursor = 'default';
+                    clearTimeout(idleTimer);
+                    idleTimer = setTimeout(() => {
+                        floatingControls.style.opacity = '0';
+                        document.body.style.cursor = 'none';
+                    }, 3000);
+                }
+                window.addEventListener('mousemove', handleMouseActivity);
+                handleMouseActivity();
+
+            } else {
+                // --- PANEL DE CONTROL ---
+                controlPanelView.classList.remove('hidden');
+                previewDots = buildDotsMatrix(document.getElementById('preview-dots-grid'));
+
+                const inputRoomCode = document.getElementById('input-room-code');
+                if (inputRoomCode) {
+                    inputRoomCode.value = currentRoomId;
+                    inputRoomCode.addEventListener('change', () => {
+                        const nextRoom = (inputRoomCode.value || 'SALA-1').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SALA-1';
+                        inputRoomCode.value = nextRoom;
+                        subscribeToCloudRoom(nextRoom);
+                        broadcastState(false, true);
+                        showToast(`Sala cambiada a ${nextRoom}`);
+                    });
+                }
+
+                // Copiar enlace directo para Android
+                const btnCopyMobile = document.getElementById('btn-copy-mobile-link');
+                if (btnCopyMobile) {
+                    btnCopyMobile.addEventListener('click', () => {
+                        const mobileUrl = new URL(window.location.href);
+                        mobileUrl.searchParams.set('view', 'mobile');
+                        mobileUrl.searchParams.set('room', currentRoomId);
+
+                        const tempInput = document.createElement('input');
+                        tempInput.value = mobileUrl.toString();
+                        document.body.appendChild(tempInput);
+                        tempInput.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(tempInput);
+                        showToast(`Enlace Android copiado para ${currentRoomId}`);
+                    });
+                }
+
+                // Abrir Módulo Central Android en nueva ventana/pestaña
+                const btnOpenMobile = document.getElementById('btn-open-mobile-view');
+                if (btnOpenMobile) {
+                    btnOpenMobile.addEventListener('click', () => {
+                        const mobileUrl = new URL(window.location.href);
+                        mobileUrl.searchParams.set('view', 'mobile');
+                        mobileUrl.searchParams.set('room', currentRoomId);
+                        window.open(mobileUrl.toString(), 'CronoStageMobile', 'width=430,height=840,resizable=yes');
+                    });
+                }
+
+                const inputMinutes = document.getElementById('input-minutes');
+                const inputSeconds = document.getElementById('input-seconds');
+                const inputTitle = document.getElementById('input-title');
+                const inputOverlay = document.getElementById('input-bg-overlay');
+                const overlayValueText = document.getElementById('overlay-value-text');
+                const inputClockColor = document.getElementById('input-clock-color');
+                const toggleAutoAlerts = document.getElementById('toggle-auto-alerts');
+                const toggleShowDots = document.getElementById('toggle-show-dots');
+
+                // Restaurar valores en inputs
+                const initSec = Math.round(timerState.totalDurationMs / 1000);
+                inputMinutes.value = Math.floor(initSec / 60);
+                inputSeconds.value = initSec % 60;
+                inputTitle.value = timerState.title || '';
+
+                const initOverlayPct = Math.round((timerState.bgOverlay ?? 0.45) * 100);
+                inputOverlay.value = initOverlayPct;
+                overlayValueText.textContent = `${initOverlayPct}%`;
+
+                toggleAutoAlerts.checked = timerState.autoAlerts !== false;
+                toggleShowDots.checked = Boolean(timerState.showDots);
+
+                updateColorPickerUI();
+                updateTransformControlsUI();
+                applyBackgroundVisuals();
+                applyClockTransform();
+                renderVisualFrame();
+                updateControlStatusBadge();
+
+                // Abrir segunda ventana de Proyección
+                document.getElementById('btn-open-projector').addEventListener('click', () => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('view', 'projector');
+                    url.searchParams.set('room', currentRoomId);
+                    const features = 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no,resizable=yes';
+                    const win = window.open(url.toString(), 'CronoStageProjector', features);
+                    if (win) {
+                        win.focus();
+                        showToast('Pantalla de proyección abierta. Muévela al 2° monitor y presiona F11.');
+                    } else {
+                        showToast('Permite las ventanas emergentes en tu navegador.');
+                    }
+                });
+
+                // Cambiar vista en la misma ventana
+                document.getElementById('btn-switch-to-projector').addEventListener('click', () => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('view', 'projector');
+                    url.searchParams.set('room', currentRoomId);
+                    window.location.href = url.toString();
+                });
+
+                // Iniciar
+                document.getElementById('btn-start').addEventListener('click', () => {
+                    if (timerState.isRunning) return;
+                    if (timerState.remainingMs <= 0) {
+                        timerState.remainingMs = timerState.totalDurationMs;
+                    }
+                    timerState.endTimestamp = Date.now() + timerState.remainingMs;
+                    timerState.isRunning = true;
+                    updateControlStatusBadge();
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                // Pausar
+                document.getElementById('btn-pause').addEventListener('click', () => {
+                    if (!timerState.isRunning) return;
+                    timerState.remainingMs = getExactRemainingMs();
+                    timerState.endTimestamp = null;
+                    timerState.isRunning = false;
+                    updateControlStatusBadge();
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                // Reiniciar
+                document.getElementById('btn-reset').addEventListener('click', () => {
+                    timerState.isRunning = false;
+                    timerState.endTimestamp = null;
+                    timerState.remainingMs = timerState.totalDurationMs;
+                    updateControlStatusBadge();
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                // Ajuste en vivo (+1m / -1m / +10s / -10s)
+                document.querySelectorAll('.btn-adjust').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const deltaMs = parseInt(btn.getAttribute('data-adjust'), 10) * 1000;
+                        if (timerState.isRunning) {
+                            const newRem = Math.max(0, getExactRemainingMs() + deltaMs);
+                            timerState.endTimestamp = Date.now() + newRem;
+                            timerState.remainingMs = newRem;
+                            if (newRem > timerState.totalDurationMs) timerState.totalDurationMs = newRem;
+                        } else {
+                            const newRem = Math.max(0, timerState.remainingMs + deltaMs);
+                            timerState.remainingMs = newRem;
+                            if (newRem > timerState.totalDurationMs) timerState.totalDurationMs = newRem;
+                        }
+                        updateControlStatusBadge();
+                        broadcastState(false);
+                        renderVisualFrame();
+                    });
+                });
+
+                // Presets rápidos
+                document.querySelectorAll('.btn-preset').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const mins = parseInt(btn.getAttribute('data-preset'), 10);
+                        const ms = mins * 60 * 1000;
+                        inputMinutes.value = mins;
+                        inputSeconds.value = 0;
+
+                        timerState.isRunning = false;
+                        timerState.endTimestamp = null;
+                        timerState.totalDurationMs = ms;
+                        timerState.remainingMs = ms;
+
+                        updateControlStatusBadge();
+                        broadcastState(false);
+                        renderVisualFrame();
+                        showToast(`Tiempo fijado en ${mins} minutos`);
+                    });
+                });
+
+                // Aplicar tiempo manual
+                document.getElementById('btn-apply-time').addEventListener('click', () => {
+                    const mins = Math.max(0, parseInt(inputMinutes.value, 10) || 0);
+                    const secs = Math.min(59, Math.max(0, parseInt(inputSeconds.value, 10) || 0));
+                    inputMinutes.value = mins;
+                    inputSeconds.value = secs;
+
+                    const ms = (mins * 60 + secs) * 1000;
+                    if (ms <= 0) {
+                        showToast('Ingresa un tiempo mayor a 0 segundos.');
+                        return;
+                    }
+
+                    timerState.isRunning = false;
+                    timerState.endTimestamp = null;
+                    timerState.totalDurationMs = ms;
+                    timerState.remainingMs = ms;
+
+                    updateControlStatusBadge();
+                    broadcastState(false);
+                    renderVisualFrame();
+                    showToast(`Tiempo actualizado a ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+                });
+
+                // =================================================================
+                // GESTIÓN DE PRESETS PERSONALIZADOS GUARDADOS
+                // =================================================================
+                const savedPresetsListEl = document.getElementById('saved-presets-list');
+                const btnSavePreset = document.getElementById('btn-save-preset');
+
+                function loadSavedPresets() {
+                    try {
+                        const raw = localStorage.getItem(STORAGE_KEY_PRESETS);
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (e) {
+                        return [];
+                    }
+                }
+
+                function persistSavedPresets(presets) {
+                    try {
+                        localStorage.setItem(STORAGE_KEY_PRESETS, JSON.stringify(presets));
+                    } catch (e) {
+                        showToast('No se pudo guardar en el almacenamiento local.');
+                    }
+                }
+
+                function applySavedPreset(preset) {
+                    const durationMs = Math.max(1000, Number(preset.totalDurationMs) || 60000);
+                    const totalSec = Math.round(durationMs / 1000);
+
+                    inputMinutes.value = Math.floor(totalSec / 60);
+                    inputSeconds.value = totalSec % 60;
+                    inputTitle.value = preset.title || '';
+                    toggleAutoAlerts.checked = preset.autoAlerts !== false;
+                    toggleShowDots.checked = Boolean(preset.showDots);
+
+                    timerState.isRunning = false;
+                    timerState.endTimestamp = null;
+                    timerState.totalDurationMs = durationMs;
+                    timerState.remainingMs = durationMs;
+                    timerState.title = preset.title || '';
+                    timerState.clockColor = preset.clockColor || '#10b981';
+                    timerState.autoAlerts = preset.autoAlerts !== false;
+                    timerState.showDots = Boolean(preset.showDots);
+                    timerState.posX = Math.min(45, Math.max(-45, Number(preset.posX) || 0));
+                    timerState.posY = Math.min(45, Math.max(-45, Number(preset.posY) || 0));
+                    timerState.scale = Math.min(200, Math.max(30, Number(preset.scale) || 100));
+
+                    updateColorPickerUI();
+                    updateTransformControlsUI();
+                    updateControlStatusBadge();
+                    applyClockTransform();
+                    broadcastState(false);
+                    renderVisualFrame();
+
+                    showToast(`Preset "${preset.name}" cargado`);
+                }
+
+                function renderSavedPresets() {
+                    if (!savedPresetsListEl) return;
+                    const presets = loadSavedPresets();
+                    savedPresetsListEl.innerHTML = '';
+
+                    if (presets.length === 0) {
+                        const emptyEl = document.createElement('span');
+                        emptyEl.className = 'empty-presets-hint';
+                        emptyEl.textContent = 'Aún no tienes presets guardados. Configura tiempo, título, color o posición y pulsa "+ Guardar Configuración Actual".';
+                        savedPresetsListEl.appendChild(emptyEl);
+                        return;
+                    }
+
+                    presets.forEach((preset) => {
+                        const chip = document.createElement('div');
+                        chip.className = 'saved-preset-chip';
+
+                        const applyBtn = document.createElement('button');
+                        applyBtn.type = 'button';
+                        applyBtn.className = 'saved-preset-apply';
+                        applyBtn.title = `Cargar "${preset.name}" (${formatTimeMMSS(preset.totalDurationMs)})`;
+
+                        const dot = document.createElement('span');
+                        dot.className = 'saved-preset-dot';
+                        dot.style.backgroundColor = preset.clockColor || '#10b981';
+                        dot.style.boxShadow = `0 0 6px ${preset.clockColor || '#10b981'}`;
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.textContent = preset.name;
+
+                        const timeSpan = document.createElement('span');
+                        timeSpan.className = 'saved-preset-time mono-digits';
+                        timeSpan.textContent = `(${formatTimeMMSS(preset.totalDurationMs)})`;
+
+                        applyBtn.appendChild(dot);
+                        applyBtn.appendChild(nameSpan);
+                        applyBtn.appendChild(timeSpan);
+                        applyBtn.addEventListener('click', () => applySavedPreset(preset));
+
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'saved-preset-del';
+                        delBtn.title = 'Eliminar preset guardado';
+                        delBtn.textContent = '×';
+                        delBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const updated = loadSavedPresets().filter(item => item.id !== preset.id);
+                            persistSavedPresets(updated);
+                            renderSavedPresets();
+                            showToast(`Preset "${preset.name}" eliminado`);
+                        });
+
+                        chip.appendChild(applyBtn);
+                        chip.appendChild(delBtn);
+                        savedPresetsListEl.appendChild(chip);
+                    });
+                }
+
+                btnSavePreset.addEventListener('click', () => {
+                    const mins = Math.max(0, parseInt(inputMinutes.value, 10) || 0);
+                    const secs = Math.min(59, Math.max(0, parseInt(inputSeconds.value, 10) || 0));
+                    const inputDurationMs = (mins * 60 + secs) * 1000;
+                    const durationToSave = inputDurationMs > 0 ? inputDurationMs : timerState.totalDurationMs;
+
+                    const cleanTitle = inputTitle.value.trim();
+                    const timeLabel = formatTimeMMSS(durationToSave);
+                    const presetName = cleanTitle ? cleanTitle : `Bloque ${timeLabel}`;
+
+                    const newPreset = {
+                        id: 'preset_' + Date.now(),
+                        name: presetName,
+                        totalDurationMs: durationToSave,
+                        title: cleanTitle,
+                        clockColor: timerState.clockColor || '#10b981',
+                        autoAlerts: timerState.autoAlerts !== false,
+                        showDots: Boolean(timerState.showDots),
+                        posX: timerState.posX || 0,
+                        posY: timerState.posY || 0,
+                        scale: timerState.scale || 100
+                    };
+
+                    const currentPresets = loadSavedPresets();
+                    currentPresets.push(newPreset);
+                    persistSavedPresets(currentPresets);
+                    renderSavedPresets();
+                    showToast(`Preset "${presetName}" guardado`);
+                });
+
+                renderSavedPresets();
+
+                // Título superior
+                inputTitle.addEventListener('input', () => {
+                    timerState.title = inputTitle.value.trim();
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                document.getElementById('btn-clear-title').addEventListener('click', () => {
+                    inputTitle.value = '';
+                    timerState.title = '';
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                // Colores predefinidos del reloj
+                document.querySelectorAll('.swatch-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const chosenColor = btn.getAttribute('data-color');
+                        timerState.clockColor = chosenColor;
+                        updateColorPickerUI();
+                        broadcastState(false);
+                        renderVisualFrame();
+                    });
+                });
+
+                // Selector de color libre (<input type="color">)
+                inputClockColor.addEventListener('input', () => {
+                    timerState.clockColor = inputClockColor.value;
+                    updateColorPickerUI();
+                    broadcastState(false);
+                    renderVisualFrame();
+                });
+
+                // Interruptor de alertas automáticas
+                toggleAutoAlerts.addEventListener('change', () => {
+                    timerState.autoAlerts = toggleAutoAlerts.checked;
+                    broadcastState(false);
+                    renderVisualFrame();
+                    showToast(timerState.autoAlerts
+                        ? 'Alertas automáticas activadas (Ámbar / Rojo)'
+                        : 'Color personalizado fijo activado');
+                });
+
+                // Interruptor de puntos contadores
+                toggleShowDots.addEventListener('change', () => {
+                    timerState.showDots = toggleShowDots.checked;
+                    broadcastState(false);
+                    renderVisualFrame();
+                    showToast(timerState.showDots
+                        ? 'Puntos contadores visibles'
+                        : 'Puntos contadores ocultos');
+                });
+
+                // Carga de Imagen de Fondo
+                const inputBgFile = document.getElementById('input-bg-file');
+                inputBgFile.addEventListener('change', async (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+
+                    try {
+                        showToast('Cargando imagen de fondo...');
+                        const base64Url = await processImageToBase64(file);
+                        cachedBgDataUrl = base64Url;
+                        timerState.hasBgImage = true;
+
+                        try {
+                            localStorage.setItem(STORAGE_KEY_BG, base64Url);
+                        } catch (storageErr) {
+                            console.warn('Imagen excede límite de localStorage, sincronizando vía canal activo.');
+                        }
+
+                        applyBackgroundVisuals();
+                        broadcastState(true);
+                        showToast('Imagen de fondo aplicada en proyección');
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Error al procesar la imagen.');
+                    } finally {
+                        inputBgFile.value = '';
+                    }
+                });
+
+                // Quitar Imagen de Fondo
+                document.getElementById('btn-remove-bg').addEventListener('click', () => {
+                    cachedBgDataUrl = null;
+                    timerState.hasBgImage = false;
+                    try {
+                        localStorage.removeItem(STORAGE_KEY_BG);
+                    } catch (e) {}
+
+                    applyBackgroundVisuals();
+                    broadcastState(true);
+                    showToast('Imagen eliminada');
+                });
+
+                // Slider de Oscurecimiento
+                inputOverlay.addEventListener('input', () => {
+                    const pct = parseInt(inputOverlay.value, 10);
+                    overlayValueText.textContent = `${pct}%`;
+                    timerState.bgOverlay = pct / 100;
+                    applyBackgroundVisuals();
+                    broadcastState(false);
+                });
+
+                // =================================================================
+                // CONTROLES DE POSICIÓN (X, Y, D-PAD) Y TAMAÑO (ESCALA)
+                // =================================================================
+                const inputPosX = document.getElementById('input-pos-x');
+                const inputPosY = document.getElementById('input-pos-y');
+                const inputScale = document.getElementById('input-scale');
+
+                function setClockTransform(newX, newY, newScale) {
+                    timerState.posX = Math.min(45, Math.max(-45, Math.round(newX)));
+                    timerState.posY = Math.min(45, Math.max(-45, Math.round(newY)));
+                    timerState.scale = Math.min(200, Math.max(30, Math.round(newScale)));
+                    updateTransformControlsUI();
+                    applyClockTransform();
+                    broadcastState(false);
+                }
+
+                inputPosX.addEventListener('input', () => {
+                    setClockTransform(parseInt(inputPosX.value, 10), timerState.posY, timerState.scale);
+                });
+
+                inputPosY.addEventListener('input', () => {
+                    setClockTransform(timerState.posX, parseInt(inputPosY.value, 10), timerState.scale);
+                });
+
+                inputScale.addEventListener('input', () => {
+                    setClockTransform(timerState.posX, timerState.posY, parseInt(inputScale.value, 10));
+                });
+
+                // Botones rápidos de escala (- / +)
+                document.getElementById('btn-scale-down').addEventListener('click', () => {
+                    setClockTransform(timerState.posX, timerState.posY, (timerState.scale || 100) - 5);
+                });
+
+                document.getElementById('btn-scale-up').addEventListener('click', () => {
+                    setClockTransform(timerState.posX, timerState.posY, (timerState.scale || 100) + 5);
+                });
+
+                // Botón Centrar (0, 0)
+                document.getElementById('btn-center-clock').addEventListener('click', () => {
+                    setClockTransform(0, 0, timerState.scale);
+                    showToast('Reloj centrado en pantalla');
+                });
+
+                // Botón Restablecer Posición y Tamaño (0%, 0%, 100%)
+                document.getElementById('btn-reset-transform').addEventListener('click', () => {
+                    setClockTransform(0, 0, 100);
+                    showToast('Posición y tamaño restablecidos');
+                });
+
+                // Pad Direccional con soporte de pulsación continua (mouse y touch)
+                let dpadHoldTimeout = null;
+                let dpadHoldInterval = null;
+
+                function stopDpadHold() {
+                    clearTimeout(dpadHoldTimeout);
+                    clearInterval(dpadHoldInterval);
+                    dpadHoldTimeout = null;
+                    dpadHoldInterval = null;
+                }
+
+                document.querySelectorAll('.dpad-btn[data-move-x], .dpad-btn[data-move-y]').forEach(btn => {
+                    const dx = parseInt(btn.getAttribute('data-move-x') || '0', 10);
+                    const dy = parseInt(btn.getAttribute('data-move-y') || '0', 10);
+
+                    const stepMove = () => {
+                        setClockTransform((timerState.posX || 0) + dx, (timerState.posY || 0) + dy, timerState.scale);
+                    };
+
+                    const startHold = (e) => {
+                        e.preventDefault();
+                        stopDpadHold();
+                        stepMove();
+                        dpadHoldTimeout = setTimeout(() => {
+                            dpadHoldInterval = setInterval(stepMove, 75);
+                        }, 320);
+                    };
+
+                    btn.addEventListener('mousedown', startHold);
+                    btn.addEventListener('touchstart', startHold, { passive: false });
+                });
+
+                window.addEventListener('mouseup', stopDpadHold);
+                window.addEventListener('touchend', stopDpadHold);
+                window.addEventListener('touchcancel', stopDpadHold);
+            }
+
+            // Recalcular desplazamiento vertical en píxeles si cambia el tamaño de la ventana
+            window.addEventListener('resize', applyClockTransform);
+
+            // =====================================================================
+            // BUCLE DE ANIMACIÓN DE ALTA PRECISIÓN
+            // =====================================================================
+            function animationLoop() {
+                if (timerState.isRunning || isMobileMode) {
+                    renderVisualFrame();
+                }
+                requestAnimationFrame(animationLoop);
+            }
+
+            window.onload = function () {
+                renderVisualFrame();
+                requestAnimationFrame(animationLoop);
+            };
+        })();
+    </script>
+</body>
+</html>
